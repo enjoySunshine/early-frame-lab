@@ -1904,6 +1904,41 @@ QUnit.test('calculates compositionTimeOffset values from the PTS/DTS', function(
   assert.equal(samples[2].compositionTimeOffset, 3, 'calculated compositionTimeOffset');
 });
 
+QUnit.test('preserves early (negative offset) frames through segment generation', function(assert) {
+  var
+    frameUtils = require('../lib/mp4/frame-utils'),
+    parseSamples = require('../lib/mp4/samples').parseSamples,
+    parseTfhd = require('../lib/tools/parse-tfhd'),
+    parseTfdt = require('../lib/tools/parse-tfdt'),
+    findBox = require('../lib/mp4/find-box'),
+    frames = [{
+      pts: 87000,
+      dts: 90000,
+      duration: 3000,
+      keyFrame: true,
+      length: 1,
+      byteLength: 2,
+      0: {data: new Uint8Array([0x09, 0x01])}
+    }],
+    track = {
+      id: 1,
+      type: 'video',
+      baseMediaDecodeTime: 90000,
+      samples: frameUtils.generateSampleTable([frames])
+    },
+    moof = mp4.generator.moof(1, [track]),
+    traf = findBox(moof, ['moof', 'traf'])[0],
+    tfhd = parseTfhd(findBox(traf, ['tfhd'])[0]),
+    baseMediaDecodeTime = parseTfdt(findBox(traf, ['tfdt'])[0]).baseMediaDecodeTime,
+    parsed = parseSamples(findBox(traf, ['trun']), baseMediaDecodeTime, tfhd),
+    inspected = mp4.tools.inspect(moof)[0].boxes[1].boxes[2];
+
+  assert.equal(inspected.samples[0].compositionTimeOffset, -3000,
+    'read back a negative composition time offset');
+  assert.equal(parsed[0].dts, 90000, 'kept the decode time');
+  assert.equal(parsed[0].pts, 87000, 'calculated the earlier presentation time');
+});
+
 QUnit.test('calculates baseMediaDecodeTime values from the first DTS ever seen and subsequent segments\' lowest DTS', function(assert) {
   var segment, boxes, tfdt;
   videoSegmentStream.on('data', function(data) {

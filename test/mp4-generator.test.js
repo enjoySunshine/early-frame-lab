@@ -532,6 +532,61 @@ QUnit.test('generates a minimal moof', function(assert) {
   }, 'wrote the sample data table');
 });
 
+QUnit.test('writes negative composition time offsets as signed trun version 1', function(assert) {
+  var
+    data = mp4.generator.moof(7, [{
+      id: 17,
+      baseMediaDecodeTime: 90000,
+      samples: [{
+        duration: 3000,
+        size: 10,
+        flags: {
+          isLeading: 0,
+          dependsOn: 2,
+          isDependedOn: 1,
+          hasRedundancy: 0,
+          paddingValue: 0,
+          isNonSyncSample: 0,
+          degradationPriority: 0
+        },
+        compositionTimeOffset: -3000
+      }]
+    }]),
+    moof = tools.inspect(data),
+    trun = moof[0].boxes[1].boxes[2];
+
+  assert.equal(trun.version, 1, 'used trun version 1 for a negative offset');
+  assert.equal(trun.samples[0].compositionTimeOffset, -3000, 'read back a negative offset');
+});
+
+QUnit.test('writes non-negative composition time offsets as unsigned trun version 0', function(assert) {
+  var
+    data = mp4.generator.moof(7, [{
+      id: 17,
+      baseMediaDecodeTime: 90000,
+      samples: [{
+        duration: 3000,
+        size: 10,
+        flags: {
+          isLeading: 0,
+          dependsOn: 2,
+          isDependedOn: 1,
+          hasRedundancy: 0,
+          paddingValue: 0,
+          isNonSyncSample: 0,
+          degradationPriority: 0
+        },
+        compositionTimeOffset: 3000000000
+      }]
+    }]),
+    moof = tools.inspect(data),
+    trun = moof[0].boxes[1].boxes[2];
+
+  assert.equal(trun.version, 0, 'used trun version 0 for a non-negative offset');
+  assert.equal(trun.samples[0].compositionTimeOffset, 3000000000,
+    'read back an offset larger than a signed 32-bit integer');
+});
+
 QUnit.test('generates a moof for audio', function(assert) {
   var
     data = mp4.generator.moof(7, [{
